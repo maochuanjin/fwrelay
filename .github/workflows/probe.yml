@@ -8,22 +8,27 @@ permissions:
 concurrency: probe
 jobs:
   probe:
-    if: "!contains(github.event.head_commit.message, '[bot]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: probe drive
         shell: bash
         run: |
+          set +e
           : > /tmp/listing.txt
           for id in 1uwi_etxbTHcjyxdky9rJMgHhipeq7zGU 1HUb_jdReB4SMyGt8MnTdmKwdcNqVtm2_; do
             echo "=== FOLDER $id ===" >> /tmp/listing.txt
-            code=$(curl -sSL -o /tmp/f.html -w '%{http_code}' --max-time 60 -A 'Mozilla/5.0' "https://drive.google.com/embeddedfolderview?id=$id")
-            echo "http=$code bytes=$(wc -c < /tmp/f.html)" >> /tmp/listing.txt
+            code=$(curl -sSL -o /tmp/f.html -w '%{http_code}' --max-time 60 -A 'Mozilla/5.0' "https://drive.google.com/embeddedfolderview?id=$id") ; rc=$?
+            echo "http=$code curl_rc=$rc bytes=$(wc -c < /tmp/f.html)" >> /tmp/listing.txt
             echo '--- ids ---' >> /tmp/listing.txt
-            grep -oP 'https://drive\.google\.com/file/d/\K[A-Za-z0-9_-]{20,}' /tmp/f.html | sort -u >> /tmp/listing.txt
+            grep -oP 'https://drive\.google\.com/file/d/\K[A-Za-z0-9_-]{20,}' /tmp/f.html 2>/tmp/g.err | sort -u >> /tmp/listing.txt
+            echo 'grep_rc='$? >> /tmp/listing.txt
+            cat /tmp/g.err >> /tmp/listing.txt
             echo '--- titles ---' >> /tmp/listing.txt
-            grep -oP '(?<=flip-entry-title">)[^<]{1,140}' /tmp/f.html | head -40 >> /tmp/listing.txt
+            grep -oP '(?<=flip-entry-title">)[^<]{1,140}' /tmp/f.html 2>/dev/null | head -40 >> /tmp/listing.txt
+            echo '--- raw head ---' >> /tmp/listing.txt
+            head -c 1500 /tmp/f.html | tr '\n' ' ' >> /tmp/listing.txt
+            echo '' >> /tmp/listing.txt
           done
           cat /tmp/listing.txt
       - name: commit listing
@@ -34,5 +39,5 @@ jobs:
           git config user.name github-actions
           git config user.email actions@github.com
           git add out/listing.txt
-          git commit -m 'listing [bot]' || echo nothing-to-commit
+          git commit -m 'listing bot' || echo nothing-to-commit
           git push
