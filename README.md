@@ -1,2 +1,3 @@
 # fwrelay
-temporary firmware relay (will be deleted)
+
+temporary relay repo. trigger: 1
