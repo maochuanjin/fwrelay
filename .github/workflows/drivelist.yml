@@ -1,0 +1,32 @@
+name: drivelist
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - name: list folders
+        shell: bash
+        run: |
+          for id in 1uwi_etxbTHcjyxdky9rJMgHhipeq7zGU 1HUb_jdReB4SMyGt8MnTdmKwdcNqVtm2_; do
+            echo "=== FOLDER $id ==="
+            curl -sSL --max-time 60 "https://drive.google.com/embeddedfolderview?id=$id" -o /tmp/f.html
+            echo "bytes: $(wc -c < /tmp/f.html)"
+            python3 - <<'PY'
+import re, html
+s = open('/tmp/f.html', encoding='utf-8', errors='replace').read()
+seen = set()
+for m in re.finditer(r'file/d/([A-Za-z0-9_-]{20,})[^"]*"[^>]*>(.*?)</a>', s, re.S):
+    fid = m.group(1)
+    name = html.unescape(re.sub('<[^>]+>', '', m.group(2))).strip()
+    if fid in seen:
+        continue
+    seen.add(fid)
+    print('FILE', fid, name[:150])
+print('count', len(seen))
+PY
+          done
