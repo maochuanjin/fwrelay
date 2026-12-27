@@ -1,0 +1,48 @@
+name: probe
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: probe
+jobs:
+  probe:
+    if: "!contains(github.event.head_commit.message, '[bot]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: probe folders
+        shell: bash
+        run: |
+          : > /tmp/listing.txt
+          for id in 1uwi_etxbTHcjyxdky9rJMgHhipeq7zGU 1HUb_jdReB4SMyGt8MnTdmKwdcNqVtm2_; do
+            echo "=== FOLDER $id ===" >> /tmp/listing.txt
+            curl -sSL --max-time 90 -A "Mozilla/5.0" "https://drive.google.com/embeddedfolderview?id=$id" -o /tmp/f.html || echo "curl-fail" >> /tmp/listing.txt
+            echo "html-bytes: $(wc -c < /tmp/f.html)" >> /tmp/listing.txt
+            python3 - "$id" >> /tmp/listing.txt <<'PY'
+import re, html, sys
+s = open('/tmp/f.html', encoding='utf-8', errors='replace').read()
+seen = set()
+for m in re.finditer(r'file/d/([A-Za-z0-9_-]{20,})[^\"]*\"[^>]*>(.*?)</a>', s, re.S):
+    fid = m.group(1)
+    name = html.unescape(re.sub('<[^>]+>', '', m.group(2))).strip()
+    if fid in seen:
+        continue
+    seen.add(fid)
+    print('FILE', fid, name[:150])
+print('count', len(seen))
+PY
+            if grep -q '^count 0' /tmp/listing.txt; then head -c 1500 /tmp/f.html >> /tmp/listing.txt; fi
+          done
+          cat /tmp/listing.txt
+      - name: commit listing
+        shell: bash
+        run: |
+          mkdir -p out
+          cp /tmp/listing.txt out/listing.txt
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add out/listing.txt
+          git commit -m "listing [bot]" || echo nothing-to-commit
+          git push
