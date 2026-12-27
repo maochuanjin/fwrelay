@@ -1,8 +1,53 @@
-name: fetch
+name: fetchfw
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
+concurrency: fetchfw
 jobs:
-  noop:
+  fetch:
+    if: "contains(github.event.head_commit.message, '[fetch]') || github.event_name == 'workflow_dispatch'"
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
-      - run: echo disabled
+      - uses: actions/checkout@v4
+      - name: install gdown
+        run: pip install --quiet --upgrade gdown
+      - name: download
+        run: |
+          set -e
+          gdown "1w5cO_VazAHSK9LWfYGFdXMBea0yCDyXI" -O /tmp/update13.zip
+          ls -l /tmp/update13.zip
+      - name: inspect
+        run: |
+          set +e
+          { echo '=== file ==='; ls -l /tmp/update13.zip; echo '=== sha256 ==='; sha256sum /tmp/update13.zip; echo '=== zip listing (first 80) ==='; unzip -l /tmp/update13.zip | head -80; echo '=== hinted entries ==='; unzip -l /tmp/update13.zip | grep -iE 'gt6|sc138|md5|version|userdata|system\.img|boot' | head -40; } > /tmp/inspect.txt
+          cat /tmp/inspect.txt
+      - name: split
+        run: |
+          set -e
+          mkdir -p /tmp/parts
+          split -b 1800M -d -a 2 --additional-suffix=.bin /tmp/update13.zip /tmp/parts/update13.zip.part
+          ls -ln /tmp/parts
+      - name: release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fw
+          name: fw
+          body: update13.zip split parts
+          files: /tmp/parts/*
+          fail_on_unmatched_files: true
+      - name: manifest
+        run: |
+          set +e
+          mkdir -p out
+          cp /tmp/inspect.txt out/inspect.txt
+          { echo '=== parts ==='; ls -ln /tmp/parts; } > out/parts.txt
+          cat out/inspect.txt out/parts.txt
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add out
+          git commit -m 'fetch bot' || echo nothing-to-commit
+          git push

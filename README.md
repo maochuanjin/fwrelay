@@ -1,3 +1,3 @@
 # fwrelay
 
-temporary relay repo. trigger: 2
+temporary relay repo. trigger: 3
